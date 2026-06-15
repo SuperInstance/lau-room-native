@@ -1,6 +1,6 @@
 [package]
 name = "lau-room-native"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
 description = "Room-native agent system — the room IS the agent's context"
 license = "MIT"
