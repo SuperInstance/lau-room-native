@@ -13,6 +13,24 @@ git clone https://github.com/SuperInstance/lau-room-native
 cd lau-room-native
 ```
 
+## Use
+
+```rust
+use lau_room_native::*;
+use std::collections::HashMap;
+
+fn main() -> Result<(), RoomError> {
+    let mut room = engineering_room();
+    let context = room.beam_in("laforge-1")?;
+    println!("{}", context.render());
+    // `execute` records the action and charges energy. It runs no hardware.
+    let result = room.execute("calibrate", &HashMap::new());
+    assert!(result.success);
+    room.beam_out("laforge-1", "Calibration requested")?;
+    Ok(())
+}
+```
+
 ## About
 
 Part of the [SuperInstance](https://github.com/SuperInstance) fleet ecosystem — a distributed cognitive agent orchestration platform built across ARM64 and x86_64 clusters.

@@ -109,41 +109,96 @@ impl RoomRole {
                 Control::new("motor-throttle", ControlType::Slider(0.0, 100.0)),
                 Control::new("gpio-toggle", ControlType::Toggle(false)),
                 Control::new("sensor-read", ControlType::Button("Read Sensors".into())),
-                Control::new("diagnostics", ControlType::Display("All systems nominal".into())),
+                Control::new(
+                    "diagnostics",
+                    ControlType::Display("No diagnostics run".into()),
+                ),
             ],
             RoomRole::Bridge => vec![
-                Control::new("status-display", ControlType::Display("Ship status: GREEN".into())),
-                Control::new("crew-alert", ControlType::Selector(vec!["Red".into(), "Yellow".into(), "Green".into()])),
+                Control::new(
+                    "status-display",
+                    ControlType::Display("No ship status received".into()),
+                ),
+                Control::new(
+                    "crew-alert",
+                    ControlType::Selector(vec!["Red".into(), "Yellow".into(), "Green".into()]),
+                ),
                 Control::new("command-input", ControlType::Input("".into())),
             ],
             RoomRole::Science => vec![
                 Control::new("scan-input", ControlType::Input("".into())),
-                Control::new("analysis-mode", ControlType::Selector(vec!["Spectral".into(), "Biological".into(), "Chemical".into()])),
+                Control::new(
+                    "analysis-mode",
+                    ControlType::Selector(vec![
+                        "Spectral".into(),
+                        "Biological".into(),
+                        "Chemical".into(),
+                    ]),
+                ),
                 Control::new("results-display", ControlType::Display("No data".into())),
             ],
             RoomRole::Security => vec![
-                Control::new("alert-level", ControlType::Selector(vec!["Normal".into(), "Elevated".into(), "High".into(), "Critical".into()])),
+                Control::new(
+                    "alert-level",
+                    ControlType::Selector(vec![
+                        "Normal".into(),
+                        "Elevated".into(),
+                        "High".into(),
+                        "Critical".into(),
+                    ]),
+                ),
                 Control::new("lockdown", ControlType::Toggle(false)),
                 Control::new("override", ControlType::Button("Emergency Override".into())),
-                Control::new("monitor-display", ControlType::Display("All clear".into())),
+                Control::new(
+                    "monitor-display",
+                    ControlType::Display("No monitoring data".into()),
+                ),
             ],
             RoomRole::Operations => vec![
-                Control::new("schedule-view", ControlType::Display("No scheduled events".into())),
-                Control::new("comms-channel", ControlType::Selector(vec!["Internal".into(), "External".into(), "Emergency".into()])),
+                Control::new(
+                    "schedule-view",
+                    ControlType::Display("No scheduled events".into()),
+                ),
+                Control::new(
+                    "comms-channel",
+                    ControlType::Selector(vec![
+                        "Internal".into(),
+                        "External".into(),
+                        "Emergency".into(),
+                    ]),
+                ),
                 Control::new("log-input", ControlType::Input("".into())),
             ],
             RoomRole::Navigation => vec![
                 Control::new("heading", ControlType::Slider(0.0, 360.0)),
                 Control::new("waypoint-add", ControlType::Button("Add Waypoint".into())),
-                Control::new("chart-display", ControlType::Display("Chart loaded".into())),
-                Control::new("terrain-mode", ControlType::Selector(vec!["Topographic".into(), "Bathymetric".into(), "Satellite".into()])),
+                Control::new(
+                    "chart-display",
+                    ControlType::Display("No chart loaded".into()),
+                ),
+                Control::new(
+                    "terrain-mode",
+                    ControlType::Selector(vec![
+                        "Topographic".into(),
+                        "Bathymetric".into(),
+                        "Satellite".into(),
+                    ]),
+                ),
             ],
             RoomRole::Medical => vec![
-                Control::new("diagnostic-scan", ControlType::Button("Run Diagnostics".into())),
-                Control::new("vitals-display", ControlType::Display("Vitals: N/A".into())),
+                Control::new(
+                    "diagnostic-scan",
+                    ControlType::Button("Run Diagnostics".into()),
+                ),
+                Control::new(
+                    "vitals-display",
+                    ControlType::Display("No vitals data".into()),
+                ),
                 Control::new("treatment-input", ControlType::Input("".into())),
             ],
-            RoomRole::Custom(_) => vec![Control::new("custom-input", ControlType::Input("".into()))],
+            RoomRole::Custom(_) => {
+                vec![Control::new("custom-input", ControlType::Input("".into()))]
+            }
         }
     }
 }
@@ -336,7 +391,8 @@ impl Baton {
     }
 
     pub fn with_state(mut self, key: &str, value: &str) -> Self {
-        self.current_state.insert(key.to_string(), value.to_string());
+        self.current_state
+            .insert(key.to_string(), value.to_string());
         self
     }
 
@@ -356,7 +412,9 @@ impl Baton {
         out.push_str(&format!("Summary: {}\n", self.summary));
         if !self.current_state.is_empty() {
             out.push_str("State:\n");
-            for (k, v) in &self.current_state {
+            let mut state: Vec<_> = self.current_state.iter().collect();
+            state.sort();
+            for (k, v) in state {
                 out.push_str(&format!("  {k}: {v}\n"));
             }
         }
@@ -578,7 +636,8 @@ impl RoomResult {
     }
 
     pub fn with_state_change(mut self, key: &str, value: &str) -> Self {
-        self.state_changes.insert(key.to_string(), value.to_string());
+        self.state_changes
+            .insert(key.to_string(), value.to_string());
         self
     }
 
@@ -629,18 +688,12 @@ impl RoomContext {
     /// Render as the full context for the beamed-in agent.
     pub fn render(&self) -> String {
         let mut out = String::new();
-        out.push_str(&format!(
-            "=== {} [{}] ===\n",
-            self.room_name, self.role
-        ));
+        out.push_str(&format!("=== {} [{}] ===\n", self.room_name, self.role));
         out.push_str(&format!(
             "Specialist: {} {}\n",
             self.specialist.emoji, self.specialist.name
         ));
-        out.push_str(&format!(
-            "Preamble: {}\n",
-            self.specialist.system_preamble
-        ));
+        out.push_str(&format!("Preamble: {}\n", self.specialist.system_preamble));
 
         if !self.intention_focus.is_empty() {
             out.push_str("Intention Focus:\n");
@@ -660,7 +713,10 @@ impl RoomContext {
                     ControlType::Input(s) => format!("Input[{s}]"),
                     ControlType::Selector(opts) => format!("Selector[{}]", opts.join("|")),
                 };
-                out.push_str(&format!("  {} ({}) at ({},{})\n", c.name, type_str, c.position.0, c.position.1));
+                out.push_str(&format!(
+                    "  {} ({}) at ({},{})\n",
+                    c.name, type_str, c.position.0, c.position.1
+                ));
             }
         }
 
@@ -691,6 +747,32 @@ impl RoomContext {
 // ---------------------------------------------------------------------------
 // RoomNative — THE room-as-agent
 // ---------------------------------------------------------------------------
+
+/// Why a beam in or beam out was refused. The room is left unchanged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RoomError {
+    /// The specialist id is empty or only whitespace.
+    EmptyId,
+    /// Someone is already in the room.
+    Occupied(String),
+    /// Nobody is in the room.
+    Vacant,
+    /// The id given is not the specialist in the room.
+    NotOccupant(String),
+}
+
+impl fmt::Display for RoomError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RoomError::EmptyId => write!(f, "specialist id is empty"),
+            RoomError::Occupied(id) => write!(f, "room is occupied by {id}"),
+            RoomError::Vacant => write!(f, "nobody is in the room"),
+            RoomError::NotOccupant(id) => write!(f, "{id} is not in the room"),
+        }
+    }
+}
+
+impl std::error::Error for RoomError {}
 
 /// The room IS the agent's context.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -751,12 +833,18 @@ impl RoomNative {
     }
 
     fn advance_tick(&mut self) -> u64 {
-        self.tick += 1;
+        self.tick = self.tick.saturating_add(1);
         self.tick
     }
 
     /// Agent arrives, receives baton + room context.
-    pub fn beam_in(&mut self, specialist_id: &str) -> RoomContext {
+    pub fn beam_in(&mut self, specialist_id: &str) -> Result<RoomContext, RoomError> {
+        if specialist_id.trim().is_empty() {
+            return Err(RoomError::EmptyId);
+        }
+        if let Some(s) = &self.active_specialist {
+            return Err(RoomError::Occupied(s.specialist_id.clone()));
+        }
         let tick = self.advance_tick();
         self.history.push(RoomEvent {
             tick,
@@ -775,7 +863,7 @@ impl RoomNative {
 
         let energy_remaining = self.energy_budget - self.energy_used;
 
-        RoomContext {
+        Ok(RoomContext {
             room_name: self.name.clone(),
             role: self.room_type.clone(),
             specialist: self.specialist_template.clone(),
@@ -785,24 +873,24 @@ impl RoomNative {
             energy_remaining,
             help_nearby: self.help_files.clone(),
             wiki_nearby: self.wiki_pages.clone(),
-        }
+        })
     }
 
     /// Agent leaves, passes baton.
-    pub fn beam_out(&mut self, specialist_id: &str, summary: &str) {
+    pub fn beam_out(&mut self, specialist_id: &str, summary: &str) -> Result<(), RoomError> {
+        match &self.active_specialist {
+            None => return Err(RoomError::Vacant),
+            Some(s) if s.specialist_id != specialist_id => {
+                return Err(RoomError::NotOccupant(specialist_id.to_string()))
+            }
+            Some(_) => {}
+        }
         let tick = self.advance_tick();
         self.history.push(RoomEvent {
             tick,
             specialist: specialist_id.to_string(),
             event_type: RoomEventType::BeamedOut(summary.to_string()),
         });
-
-        let energy_used = self
-            .active_specialist
-            .as_ref()
-            .map(|s| s.energy_used)
-            .unwrap_or(0.0);
-        self.energy_used += energy_used;
 
         let energy_remaining = self.energy_budget - self.energy_used;
 
@@ -813,14 +901,11 @@ impl RoomNative {
 
         self.baton = Some(baton);
         self.active_specialist = None;
+        Ok(())
     }
 
     /// Execute an action in the room.
-    pub fn execute(
-        &mut self,
-        action: &str,
-        params: &HashMap<String, String>,
-    ) -> RoomResult {
+    pub fn execute(&mut self, action: &str, params: &HashMap<String, String>) -> RoomResult {
         let tick = self.advance_tick();
 
         let specialist_id = match &self.active_specialist {
@@ -832,12 +917,14 @@ impl RoomNative {
 
         let energy_cost = 1.0 + (params.len() as f64 * 0.1);
         let energy_remaining = self.energy_budget - self.energy_used - energy_cost;
-        if energy_remaining < 0.0 {
-            return RoomResult::fail("Insufficient energy budget")
-                .with_energy_cost(energy_cost);
+        // A budget that is not a finite number cannot be checked, so nothing runs.
+        // The tolerance absorbs rounding from adding tenths.
+        if !energy_remaining.is_finite() || energy_remaining < -1e-9 {
+            return RoomResult::fail("Insufficient energy budget").with_energy_cost(energy_cost);
         }
 
         // Track action
+        self.energy_used += energy_cost;
         if let Some(s) = &mut self.active_specialist {
             s.actions_taken += 1;
             s.energy_used += energy_cost;
@@ -852,7 +939,9 @@ impl RoomNative {
 
         // Log state changes
         let mut state_changes = HashMap::new();
-        for (k, v) in params {
+        let mut sorted: Vec<_> = params.iter().collect();
+        sorted.sort();
+        for (k, v) in sorted {
             state_changes.insert(k.clone(), v.clone());
             self.history.push(RoomEvent {
                 tick,
@@ -863,7 +952,7 @@ impl RoomNative {
 
         RoomResult {
             success: true,
-            message: format!("Action '{action}' executed in {}", self.name),
+            message: format!("Action '{action}' recorded in {}", self.name),
             state_changes,
             energy_cost,
             warnings: vec![],
@@ -944,17 +1033,23 @@ pub fn engineering_room() -> RoomNative {
     ).with_linked_controls(vec!["motor-throttle".into(), "sensor-read".into()])
      .with_assumed_intentions(vec!["motor calibration".into()]));
 
-    room.add_help(HelpFile::new(
-        "GPIO Reference",
-        "GPIO pins are mapped to board headers 1-40. Toggle individually.",
-    ).with_linked_controls(vec!["gpio-toggle".into()])
-     .with_assumed_intentions(vec!["GPIO configuration".into()]));
+    room.add_help(
+        HelpFile::new(
+            "GPIO Reference",
+            "GPIO pins are mapped to board headers 1-40. Toggle individually.",
+        )
+        .with_linked_controls(vec!["gpio-toggle".into()])
+        .with_assumed_intentions(vec!["GPIO configuration".into()]),
+    );
 
-    room.add_wiki(WikiPage::new(
-        "Hardware Specifications",
-        "Motor: 12V DC, max 3000 RPM. Sensors: I2C bus, 400kHz. GPIO: 3.3V logic.",
-    ).with_tags(vec!["hardware".into(), "specs".into()])
-     .with_linked_controls(vec!["motor-throttle".into(), "sensor-read".into()]));
+    room.add_wiki(
+        WikiPage::new(
+            "Hardware Specifications",
+            "Motor: 12V DC, max 3000 RPM. Sensors: I2C bus, 400kHz. GPIO: 3.3V logic.",
+        )
+        .with_tags(vec!["hardware".into(), "specs".into()])
+        .with_linked_controls(vec!["motor-throttle".into(), "sensor-read".into()]),
+    );
 
     room
 }
@@ -962,14 +1057,20 @@ pub fn engineering_room() -> RoomNative {
 pub fn bridge_room() -> RoomNative {
     let mut room = RoomNative::new("Bridge", RoomRole::Bridge);
     room.energy_budget = 1500.0;
-    room.add_help(HelpFile::new(
-        "Alert Protocol",
-        "Red: imminent danger. Yellow: caution. Green: nominal.",
-    ).with_linked_controls(vec!["crew-alert".into()]));
-    room.add_wiki(WikiPage::new(
-        "Crew Manifest",
-        "Current crew complement: 12. Departments: Engineering, Science, Security, Medical.",
-    ).with_tags(vec!["crew".into(), "personnel".into()]));
+    room.add_help(
+        HelpFile::new(
+            "Alert Protocol",
+            "Red: imminent danger. Yellow: caution. Green: nominal.",
+        )
+        .with_linked_controls(vec!["crew-alert".into()]),
+    );
+    room.add_wiki(
+        WikiPage::new(
+            "Crew Manifest",
+            "Current crew complement: 12. Departments: Engineering, Science, Security, Medical.",
+        )
+        .with_tags(vec!["crew".into(), "personnel".into()]),
+    );
     room
 }
 
@@ -992,7 +1093,7 @@ pub fn security_room() -> RoomNative {
     room.energy_budget = 1800.0;
     room.add_help(HelpFile::new(
         "Override Procedures",
-        "Emergency override requires two-factor confirmation. Use override button only in critical situations.",
+        "Use the override button only in critical situations. This library does not ask for confirmation; your code must.",
     ).with_linked_controls(vec!["override".into(), "lockdown".into()]));
     room.add_wiki(WikiPage::new(
         "Threat Database",
@@ -1064,7 +1165,9 @@ mod tests {
     #[test]
     fn room_role_default_intentions() {
         let eng = RoomRole::Engineering;
-        assert!(eng.default_intention_focus().contains(&"hardware repair".to_string()));
+        assert!(eng
+            .default_intention_focus()
+            .contains(&"hardware repair".to_string()));
     }
 
     #[test]
@@ -1244,13 +1347,16 @@ mod tests {
         assert_eq!(room.name, "Engineering");
         assert_eq!(room.id, RoomId("engineering".to_string()));
         assert!(!room.is_occupied());
-        assert!(room.controls.len() >= 1);
+        assert!(!room.controls.is_empty());
     }
 
     #[test]
     fn room_add_control() {
         let mut room = RoomNative::new("Test", RoomRole::Custom("T".into()));
-        room.add_control(Control::new("Custom Button", ControlType::Button("Go".into())));
+        room.add_control(Control::new(
+            "Custom Button",
+            ControlType::Button("Go".into()),
+        ));
         assert_eq!(room.controls.len(), 2); // 1 default + 1 added
     }
 
@@ -1281,16 +1387,20 @@ mod tests {
         let mut room = RoomNative::new("Engineering", RoomRole::Engineering);
         assert!(!room.is_occupied());
 
-        let ctx = room.beam_in("laforge-1");
+        let ctx = room.beam_in("laforge-1").unwrap();
         assert!(room.is_occupied());
         assert_eq!(ctx.room_name, "Engineering");
-        assert!(ctx.controls.len() >= 1);
+        assert!(!ctx.controls.is_empty());
         assert!(ctx.baton.is_none()); // first visit
 
-        room.beam_out("laforge-1", "Calibrated motors to 2200 RPM");
+        room.beam_out("laforge-1", "Calibrated motors to 2200 RPM")
+            .unwrap();
         assert!(!room.is_occupied());
         assert!(room.baton.is_some());
-        assert_eq!(room.baton.as_ref().unwrap().summary, "Calibrated motors to 2200 RPM");
+        assert_eq!(
+            room.baton.as_ref().unwrap().summary,
+            "Calibrated motors to 2200 RPM"
+        );
     }
 
     #[test]
@@ -1298,14 +1408,15 @@ mod tests {
         let mut room = RoomNative::new("Engineering", RoomRole::Engineering);
 
         // First specialist
-        room.beam_in("laforge-1");
+        room.beam_in("laforge-1").unwrap();
         let mut params = HashMap::new();
         params.insert("motor_rpm".into(), "2200".into());
         room.execute("calibrate", &params);
-        room.beam_out("laforge-1", "Motors calibrated to 2200 RPM");
+        room.beam_out("laforge-1", "Motors calibrated to 2200 RPM")
+            .unwrap();
 
         // Second specialist arrives
-        let ctx = room.beam_in("laforge-2");
+        let ctx = room.beam_in("laforge-2").unwrap();
         assert!(ctx.baton.is_some());
         let baton = ctx.baton.unwrap();
         assert_eq!(baton.from_specialist, "laforge-1");
@@ -1315,9 +1426,9 @@ mod tests {
     #[test]
     fn beam_in_history() {
         let mut room = RoomNative::new("Test", RoomRole::Bridge);
-        room.beam_in("data-1");
-        room.beam_out("data-1", "done");
-        room.beam_in("data-2");
+        room.beam_in("data-1").unwrap();
+        room.beam_out("data-1", "done").unwrap();
+        room.beam_in("data-2").unwrap();
         assert!(room.history.len() >= 3);
     }
 
@@ -1332,7 +1443,7 @@ mod tests {
     #[test]
     fn execute_with_specialist() {
         let mut room = RoomNative::new("Test", RoomRole::Custom("T".into()));
-        room.beam_in("spec-1");
+        room.beam_in("spec-1").unwrap();
         let mut params = HashMap::new();
         params.insert("key".into(), "value".into());
         let result = room.execute("test-action", &params);
@@ -1345,7 +1456,7 @@ mod tests {
     #[test]
     fn execute_tracks_actions() {
         let mut room = RoomNative::new("Test", RoomRole::Custom("T".into()));
-        room.beam_in("spec-1");
+        room.beam_in("spec-1").unwrap();
         room.execute("a1", &HashMap::new());
         room.execute("a2", &HashMap::new());
         assert_eq!(room.active_specialist.as_ref().unwrap().actions_taken, 2);
@@ -1355,7 +1466,7 @@ mod tests {
     fn execute_energy_depleted() {
         let mut room = RoomNative::new("Test", RoomRole::Custom("T".into()));
         room.energy_budget = 0.5;
-        room.beam_in("spec-1");
+        room.beam_in("spec-1").unwrap();
         let result = room.execute("expensive", &HashMap::new());
         assert!(!result.success);
     }
@@ -1373,7 +1484,7 @@ mod tests {
     #[test]
     fn status_occupied() {
         let mut room = RoomNative::new("Bridge", RoomRole::Bridge);
-        room.beam_in("data-1");
+        room.beam_in("data-1").unwrap();
         let s = room.status();
         assert!(s.occupied);
         assert_eq!(s.current_specialist, Some("data-1".to_string()));
@@ -1400,7 +1511,7 @@ mod tests {
     #[test]
     fn room_context_render() {
         let mut room = RoomNative::new("Nav", RoomRole::Navigation);
-        let ctx = room.beam_in("helm-1");
+        let ctx = room.beam_in("helm-1").unwrap();
         let rendered = ctx.render();
         assert!(rendered.contains("Nav"));
         assert!(rendered.contains("Navigation"));
@@ -1451,7 +1562,7 @@ mod tests {
     #[test]
     fn serde_room_native() {
         let mut room = engineering_room();
-        room.beam_in("test-spec");
+        room.beam_in("test-spec").unwrap();
         let json = serde_json::to_string(&room).unwrap();
         let back: RoomNative = serde_json::from_str(&json).unwrap();
         assert_eq!(room.name, back.name);
@@ -1471,7 +1582,7 @@ mod tests {
     #[test]
     fn serde_room_context() {
         let mut room = bridge_room();
-        let ctx = room.beam_in("data-1");
+        let ctx = room.beam_in("data-1").unwrap();
         let json = serde_json::to_string(&ctx).unwrap();
         let back: RoomContext = serde_json::from_str(&json).unwrap();
         assert_eq!(ctx.room_name, back.room_name);
@@ -1481,7 +1592,7 @@ mod tests {
     #[test]
     fn history_records_beam_in() {
         let mut room = RoomNative::new("T", RoomRole::Custom("T".into()));
-        room.beam_in("s1");
+        room.beam_in("s1").unwrap();
         assert!(matches!(
             room.history.last().unwrap().event_type,
             RoomEventType::BeamedIn
@@ -1491,8 +1602,8 @@ mod tests {
     #[test]
     fn history_records_beam_out() {
         let mut room = RoomNative::new("T", RoomRole::Custom("T".into()));
-        room.beam_in("s1");
-        room.beam_out("s1", "done");
+        room.beam_in("s1").unwrap();
+        room.beam_out("s1", "done").unwrap();
         assert!(matches!(
             room.history.last().unwrap().event_type,
             RoomEventType::BeamedOut(ref s) if s == "done"
@@ -1502,9 +1613,15 @@ mod tests {
     #[test]
     fn history_records_action() {
         let mut room = RoomNative::new("T", RoomRole::Custom("T".into()));
-        room.beam_in("s1");
+        room.beam_in("s1").unwrap();
         room.execute("calibrate", &HashMap::new());
-        let action_events: Vec<_> = room.history.iter().filter(|e| matches!(&e.event_type, RoomEventType::ActionPerformed(a) if a == "calibrate")).collect();
+        let action_events: Vec<_> = room
+            .history
+            .iter()
+            .filter(
+                |e| matches!(&e.event_type, RoomEventType::ActionPerformed(a) if a == "calibrate"),
+            )
+            .collect();
         assert_eq!(action_events.len(), 1);
     }
 
@@ -1515,7 +1632,7 @@ mod tests {
         let mut room = engineering_room();
 
         // Specialist 1 beams in
-        let ctx1 = room.beam_in("laforge-1");
+        let ctx1 = room.beam_in("laforge-1").unwrap();
         assert!(ctx1.baton.is_none());
         assert!(ctx1.energy_remaining > 0.0);
 
@@ -1526,11 +1643,15 @@ mod tests {
         assert!(result.success);
 
         // Beam out
-        room.beam_out("laforge-1", "Set motor speed to 2500 RPM, needs verification");
+        room.beam_out(
+            "laforge-1",
+            "Set motor speed to 2500 RPM, needs verification",
+        )
+        .unwrap();
         assert!(room.baton.is_some());
 
         // Specialist 2 beams in — receives baton
-        let ctx2 = room.beam_in("laforge-2");
+        let ctx2 = room.beam_in("laforge-2").unwrap();
         let baton = ctx2.baton.unwrap();
         assert_eq!(baton.from_specialist, "laforge-1");
         assert!(baton.summary.contains("2500 RPM"));
@@ -1539,12 +1660,17 @@ mod tests {
         let result = room.execute("verify-motor-speed", &HashMap::new());
         assert!(result.success);
 
-        room.beam_out("laforge-2", "Motor speed verified at 2500 RPM. All nominal.");
+        room.beam_out(
+            "laforge-2",
+            "Motor speed verified at 2500 RPM. All nominal.",
+        )
+        .unwrap();
 
         // Check status
         let status = room.status();
         assert!(!status.occupied);
         assert!(status.events_count >= 5);
-        assert!(status.energy_remaining < status.controls_count as f64 * 100.0 + 2000.0); // some energy used
+        assert!(status.energy_remaining < status.controls_count as f64 * 100.0 + 2000.0);
+        // some energy used
     }
 }
